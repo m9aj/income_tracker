@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Income &amp; Tax Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <div class="header-logo">
+                <div class="logo-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                </div>
+                <div class="logo-text">
+                    <h1>Income &amp; Tax Tracker</h1>
+                    <p class="logo-subtext">Multi-Year Net Salary, Pay Details &amp; Current-Year Tax Estimator</p>
+                </div>
+            </div>
+
+            <div class="header-controls">
+                <div class="toggle-group">
+                    <button class="toggle-btn active" id="tab-btn-history">Multi-Year History</button>
+                    <button class="toggle-btn" id="tab-btn-pay">Pay Details</button>
+                    <button class="toggle-btn" id="tab-btn-estimator">Tax Estimator</button>
+                </div>
+                <a href="/api/export/csv" class="btn btn-secondary">Export CSV</a>
+                <button class="btn btn-primary" id="btn-add-entry">+ Add Pay Stub</button>
+            </div>
+        </header>
+
+        <!-- TAB 1: Multi-Year History -->
+        <main id="tab-history" class="tab-panel active">
+            <div class="subtab-bar">
+                <div class="subtab-group" id="history-person-tabs">
+                    <button class="subtab-btn active" data-person="Combined">Combined</button>
+                    <button class="subtab-btn" data-person="Self">Self</button>
+                    <button class="subtab-btn" data-person="Spouse">Spouse</button>
+                </div>
+                <span class="refund-note" id="history-refund-note"></span>
+            </div>
+
+            <section class="stats-strip" id="history-kpi-strip"></section>
+
+            <section class="charts-grid">
+                <div class="chart-card">
+                    <div class="card-header"><h2>Gross vs. Net vs. Taxes by Year</h2></div>
+                    <div class="chart-canvas-tall"><canvas id="history-bar-chart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <div class="card-header"><h2>Earned % &amp; Avg Monthly Net Trend</h2></div>
+                    <div class="chart-canvas-tall"><canvas id="history-trend-chart"></canvas></div>
+                </div>
+            </section>
+
+            <section class="panel-card">
+                <div class="card-header">
+                    <h2>Yearly Salary Summary (<span id="history-person-label">Combined</span>)</h2>
+                    <span class="card-hint">Click any year to view Pay Details</span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Year</th>
+                                <th class="num">Gross</th>
+                                <th class="num">Net Pay</th>
+                                <th class="num">Tax Refund</th>
+                                <th class="num">Final Net</th>
+                                <th class="num">Total Tax</th>
+                                <th class="num">Roth</th>
+                                <th class="num">401K</th>
+                                <th class="num">HSA</th>
+                                <th class="num">Earned %</th>
+                                <th class="num">Avg/Mo Net</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+
+        <!-- TAB 2: Pay Details -->
+        <main id="tab-pay" class="tab-panel" style="display: none;">
+            <div class="subtab-bar">
+                <div class="subtab-left">
+                    <select id="year-select" class="select-input"></select>
+                    <div class="subtab-group" id="pay-person-tabs">
+                        <button class="subtab-btn active" data-person="Combined">Combined</button>
+                        <button class="subtab-btn" data-person="Self">Self</button>
+                        <button class="subtab-btn" data-person="Spouse">Spouse</button>
+                    </div>
+                </div>
+                <span class="refund-note" id="pay-refund-note"></span>
+            </div>
+
+            <section class="stats-strip" id="pay-kpi-strip"></section>
+            <section class="stats-strip-right" id="pay-kpi-strip-2"></section>
+
+            <section class="split-grid">
+                <div class="left-stack">
+                    <div class="panel-card">
+                    <div class="card-header">
+                        <h2>Pay Statements (<span id="entries-year-label"></span> &middot; <span id="entries-person-label">Combined</span>)</h2>
+                        <span class="card-hint" id="entries-count-hint"></span>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date / Period</th>
+                                    <th>Person</th>
+                                    <th class="num">Gross</th>
+                                    <th class="num">Fed Tax</th>
+                                    <th class="num">State Tax</th>
+                                    <th class="num">Total Tax</th>
+                                    <th class="num">401K / HSA</th>
+                                    <th class="num">Roth</th>
+                                    <th class="num">Net</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="entries-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                    <div class="panel-card" id="pay-interest-list-card">
+                        <div class="card-header">
+                            <h2>Interest &amp; 1099-INT</h2>
+                        </div>
+                        <div id="other-list" class="other-list other-list-grid"></div>
+                    </div>
+                </div>
+
+                <div class="right-stack">
+                    <div class="panel-card" id="pay-refunds-card">
+                        <div class="card-header">
+                            <h2>Tax Refunds</h2>
+                            <div class="subtab-left"><span class="card-hint" id="refunds-total-hint"></span><button type="button" class="btn btn-secondary btn-sm" id="btn-edit-refunds" style="display:none;">Edit</button></div>
+                        </div>
+                        <div id="pay-refunds-body"></div>
+                    </div>
+
+                    <div class="panel-card" id="pay-interest-add-card">
+                        <div class="card-header">
+                            <h2>Add Interest (1099-INT)</h2>
+                        </div>
+                        <form id="other-form" class="other-form">
+                            <input type="text" id="other-source" placeholder="Bank / HYSA (e.g. Ally)" required>
+                            <input type="number" id="other-amount" step="0.01" min="0" placeholder="Interest ($)" required>
+                            <button type="submit" class="btn btn-secondary btn-sm">+ Add Interest</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- TAB 3: Tax Estimator (Current & Next Year) -->
+        <main id="tab-estimator" class="tab-panel" style="display: none;">
+            <div class="est-header-bar">
+                <div class="subtab-left">
+                    <label for="est-year-select" class="est-year-label">Tax Year</label>
+                    <select id="est-year-select" class="select-input"></select>
+                    <span class="badge-table-mode" id="tax-table-badge">Default Table</span>
+                </div>
+                <button class="btn btn-secondary" id="btn-edit-tax-tables">Edit Tax Tables</button>
+            </div>
+
+            <div id="withholding-banner" class="withholding-banner"></div>
+
+            <section class="settings-bar">
+                <div class="setting-field">
+                    <label for="est-filing">Filing Status</label>
+                    <select id="est-filing">
+                        <option value="MFJ">Married Filing Jointly (MFJ)</option>
+                        <option value="Single">Single</option>
+                    </select>
+                </div>
+                <div class="setting-field">
+                    <label for="est-state">State Tax</label>
+                    <select id="est-state">
+                        <option value="CA">California (CA)</option>
+                        <option value="NONE">None (Federal Only)</option>
+                    </select>
+                </div>
+                <div class="setting-field">
+                    <label for="est-rem-self">Remaining Checks (Self)</label>
+                    <input type="number" id="est-rem-self" min="0" value="0">
+                </div>
+                <div class="setting-field">
+                    <label for="est-rem-spouse">Remaining Checks (Spouse)</label>
+                    <input type="number" id="est-rem-spouse" min="0" value="0">
+                </div>
+                <button class="btn btn-primary" id="btn-save-est-meta">Save Estimator Settings</button>
+            </section>
+
+            <section class="stats-strip" id="est-kpi-strip"></section>
+
+            <section class="split-grid">
+                <div class="panel-card">
+                    <div class="card-header">
+                        <h2>Self vs. Spouse Projection (<span id="est-breakdown-year"></span>)</h2>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Person</th>
+                                    <th class="num">Checks (Reg + Bonus)</th>
+                                    <th class="num">YTD Gross</th>
+                                    <th class="num">Projected Gross</th>
+                                    <th class="num">Projected Fed WH</th>
+                                    <th class="num">Projected CA WH</th>
+                                </tr>
+                            </thead>
+                            <tbody id="est-person-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <div class="card-header">
+                        <h2>1099-INT / Other Income (<span id="est-other-year"></span>)</h2>
+                    </div>
+                    <div id="est-other-list" class="other-list"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Add / Edit Pay Stub Modal -->
+    <div class="modal-overlay" id="entry-modal" aria-hidden="true">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="entry-modal-title">Add Pay Stub</h2>
+                <button class="modal-close" data-close="entry-modal">&times;</button>
+            </div>
+            <form id="entry-form" class="modal-body">
+                <input type="hidden" id="entry-id">
+                <div class="form-grid-3">
+                    <div class="form-row">
+                        <label for="entry-year">Tax Year *</label>
+                        <input type="number" id="entry-year" required>
+                    </div>
+                    <div class="form-row">
+                        <label for="entry-person">Person *</label>
+                        <select id="entry-person">
+                            <option value="Self">Self</option>
+                            <option value="Spouse">Spouse</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label for="entry-date">Pay Date</label>
+                        <input type="date" id="entry-date">
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-row">
+                        <label for="entry-label">Label / Month</label>
+                        <input type="text" id="entry-label" placeholder="e.g. November or Check #22">
+                    </div>
+                    <div class="form-row checkbox-inline">
+                        <label><input type="checkbox" id="entry-bonus"> Bonus Paycheck</label>
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-row">
+                        <label for="entry-gross">Gross Pay ($) *</label>
+                        <input type="number" id="entry-gross" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-row">
+                        <label for="entry-net">Net Pay ($)</label>
+                        <input type="number" id="entry-net" step="0.01" value="0">
+                    </div>
+                </div>
+
+                <div class="form-grid-3">
+                    <div class="form-row">
+                        <label for="entry-fed">Federal Tax Withheld ($)</label>
+                        <input type="number" id="entry-fed" step="0.01" value="0">
+                    </div>
+                    <div class="form-row">
+                        <label for="entry-state">State Tax Withheld ($)</label>
+                        <input type="number" id="entry-state" step="0.01" value="0">
+                    </div>
+                    <div class="form-row">
+                        <label for="entry-fica">FICA / Medicare ($)</label>
+                        <input type="number" id="entry-fica" step="0.01" value="0">
+                    </div>
+                </div>
+
+                <div class="form-grid-3">
+                    <div class="form-row">
+                        <label for="entry-401k">Pre-tax 401(k) ($)</label>
+                        <input type="number" id="entry-401k" step="0.01" value="0">
+                    </div>
+                    <div class="form-row">
+                        <label for="entry-hsa-emp">HSA Employee ($)</label>
+                        <input type="number" id="entry-hsa-emp" step="0.01" value="0">
+                    </div>
+                    <div class="form-row">
+                        <label for="entry-pretax-other">Pre-tax Health/Other ($)</label>
+                        <input type="number" id="entry-pretax-other" step="0.01" value="0">
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-row">
+                        <label for="entry-roth">Roth / Post-tax ($)</label>
+                        <input type="number" id="entry-roth" step="0.01" value="0">
+                    </div>
+                    <div class="form-row">
+                        <label for="entry-hsa-work">HSA Employer ($)</label>
+                        <input type="number" id="entry-hsa-work" step="0.01" value="0">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <label for="entry-notes">Notes</label>
+                    <input type="text" id="entry-notes" placeholder="Optional notes...">
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close="entry-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Pay Stub</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tax Tables Editor Modal -->
+    <div class="modal-overlay" id="tax-table-modal" aria-hidden="true">
+        <div class="modal-card tax-table-modal-card">
+            <div class="modal-header">
+                <h2>Edit Tax Tables (<span id="tt-modal-year"></span>)</h2>
+                <button class="modal-close" data-close="tax-table-modal">&times;</button>
+            </div>
+            <div class="modal-body tax-table-body">
+                <div class="subtab-bar">
+                    <div class="subtab-group" id="tt-filing-tabs">
+                        <button type="button" class="subtab-btn active" data-filing="MFJ">MFJ</button>
+                        <button type="button" class="subtab-btn" data-filing="Single">Single</button>
+                    </div>
+                    <span class="refund-note">Leave &ldquo;Up to ($)&rdquo; blank for the top bracket</span>
+                </div>
+
+                <div class="form-grid-3">
+                    <div class="form-row">
+                        <label for="tt-fed-std">Fed Std Deduction ($)</label>
+                        <input type="number" id="tt-fed-std" step="1">
+                    </div>
+                    <div class="form-row">
+                        <label for="tt-ca-std">CA Std Deduction ($)</label>
+                        <input type="number" id="tt-ca-std" step="1">
+                    </div>
+                    <div class="form-row">
+                        <label for="tt-addl-med">Addl Medicare Thresh ($)</label>
+                        <input type="number" id="tt-addl-med" step="1">
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div>
+                        <div class="bracket-header">
+                            <h3>Federal Brackets</h3>
+                            <button type="button" class="btn btn-secondary btn-sm" id="btn-add-fed-bracket">+ Add</button>
+                        </div>
+                        <table class="bracket-table">
+                            <thead><tr><th>Up to ($)</th><th>Rate (%)</th><th></th></tr></thead>
+                            <tbody id="tt-fed-tbody"></tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <div class="bracket-header">
+                            <h3>California Brackets</h3>
+                            <button type="button" class="btn btn-secondary btn-sm" id="btn-add-ca-bracket">+ Add</button>
+                        </div>
+                        <table class="bracket-table">
+                            <thead><tr><th>Up to ($)</th><th>Rate (%)</th><th></th></tr></thead>
+                            <tbody id="tt-ca-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="modal-footer tax-table-footer">
+                    <button type="button" class="btn btn-danger" id="btn-reset-tax-table">Reset to Default</button>
+                    <div class="subtab-left">
+                        <button type="button" class="btn btn-secondary" data-close="tax-table-modal">Cancel</button>
+                        <button type="button" class="btn btn-primary" id="btn-save-tax-table">Save Tax Table</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

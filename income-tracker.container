@@ -1,0 +1,16 @@
+[Unit]
+Description=Income & Tax Withholding Tracker
+After=systemd-networkd.service frontend-network.service
+
+[Container]
+Image=localhost/income-tracker:latest
+ContainerName=income-tracker
+Network=frontend.network
+Volume={DATA_DIR}/income-tracker:/app/data:Z
+Environment=TZ=America/Los_Angeles
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
